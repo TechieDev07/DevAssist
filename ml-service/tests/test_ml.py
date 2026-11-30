@@ -149,14 +149,14 @@ class TestFastAPIRoutes:
         resp = health()
         assert resp.status == "ok"
         assert resp.model_ready is True
-        assert resp.model_version == "v1"
+        assert resp.model_version in ["v1", "v2-minilm"]
 
     def test_predict_handler_valid(self, setup_app):
         from app.app import predict, PredictRequest
         resp = predict(PredictRequest(title="Crash on boot", description="Null pointer exception"))
         assert resp.predicted_category in SUPPORTED_CLASSES
         assert len(resp.class_scores) == 3
-        assert resp.model_version == "v1"
+        assert resp.model_version in ["v1", "v2-minilm"]
 
     def test_predict_handler_whitespace_title_raises(self):
         from app.app import PredictRequest

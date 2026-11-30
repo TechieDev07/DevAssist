@@ -69,6 +69,8 @@ class Predictor:
             try:
                 self.nb_pipeline = joblib.load(NB_MODEL_PATH)
                 if not minilm_loaded:
+                    self.pipeline = self.nb_pipeline
+                if not minilm_loaded:
                     self.classes = list(self.nb_pipeline.named_steps["clf"].classes_)
                     self.active_model_type = "naive_bayes_baseline"
                     if NB_META_PATH.exists():
