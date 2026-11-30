@@ -33,6 +33,7 @@ class Predictor:
         self.encoder: Optional[SentenceTransformer] = None
         self.minilm_clf = None
         self.nb_pipeline = None
+        self.pipeline = None
 
         self.active_model_type = "none"
         self.classes: list[str] = SUPPORTED_CLASSES
@@ -52,6 +53,7 @@ class Predictor:
                 print(f"[predictor] Attempting to load MiniLM artifact: {MINILM_MODEL_PATH}")
                 artifact = joblib.load(MINILM_MODEL_PATH)
                 self.minilm_clf = artifact["classifier"]
+                self.pipeline = self.minilm_clf
                 self.classes = list(artifact.get("classes", SUPPORTED_CLASSES))
                 model_name = artifact.get("embedding_model_name", "sentence-transformers/all-MiniLM-L6-v2")
                 self.encoder = SentenceTransformer(model_name)
