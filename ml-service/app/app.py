@@ -1,8 +1,5 @@
 """
-app.py — FastAPI prediction service for DevAssist.
-
-Startup:
-    uvicorn app.app:app --host 0.0.0.0 --port 8000 --reload
+app.py — FastAPI prediction service for DevAssist with MiniLM & Priority prediction.
 """
 
 import os
@@ -20,11 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.predict import predictor
 from app.preprocess import preprocess_single
 
-# ── Environment ─────────────────────────────────────────────────────────────────
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173").split(",")
 PORT = int(os.getenv("PORT", "8000"))
 
-# ── Pydantic Schemas ────────────────────────────────────────────────────────────
 
 class PredictRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500, description="Issue title")
@@ -47,23 +42,25 @@ class PredictResponse(BaseModel):
     predicted_category: str
     class_scores: dict[str, float]
     model_version: str
+    predicted_priority: str = "Medium"
+    priority_reason: str = ""
+    model_type: str = "minilm_logistic_regression"
 
 
 class HealthResponse(BaseModel):
     status: str
     model_ready: bool
     model_version: str
+    active_model_type: str
     message: str
 
-
-# ── Lifespan ────────────────────────────────────────────────────────────────────
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Load the model artifact once at startup."""
     try:
         predictor.load()
-        print("[app] ML model loaded successfully.")
+        print(f"[app] ML model loaded successfully ({predictor.active_model_type}).")
     except FileNotFoundError as e:
         print(f"[app] WARNING: {e}")
         print("[app] Service is running but predictions will fail until the model is trained.")
@@ -71,12 +68,10 @@ async def lifespan(app: FastAPI):
     print("[app] Shutting down.")
 
 
-# ── App ─────────────────────────────────────────────────────────────────────────
-
 app = FastAPI(
     title="DevAssist ML Service",
-    description="GitHub issue classification API powered by TF-IDF + MultinomialNB",
-    version="1.0.0",
+    description="GitHub issue classification & priority API powered by MiniLM embeddings & Naive Bayes fallback",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -89,8 +84,6 @@ app.add_middleware(
 )
 
 
-# ── Exception Handlers ──────────────────────────────────────────────────────────
-
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
@@ -98,8 +91,6 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"error": "Internal server error", "detail": str(exc)},
     )
 
-
-# ── Routes ──────────────────────────────────────────────────────────────────────
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 def health():
@@ -109,6 +100,7 @@ def health():
             status="ok",
             model_ready=True,
             model_version=predictor.model_version,
+            active_model_type=predictor.active_model_type,
             message="Service is running and model is loaded.",
         )
     else:
@@ -116,10 +108,8 @@ def health():
             status="degraded",
             model_ready=False,
             model_version="none",
-            message=(
-                "Service is running but the model artifact is not loaded. "
-                "Train the model first: `python -m app.train`"
-            ),
+            active_model_type="none",
+            message="Service is running but model artifact is not loaded.",
         )
 
 
@@ -130,14 +120,11 @@ def health():
     tags=["Prediction"],
 )
 def predict(body: PredictRequest):
-    """Classify a GitHub issue into bug, feature, or question."""
+    """Classify a GitHub issue into bug, feature, or question, and determine priority."""
     if not predictor.is_ready:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Model is not loaded. "
-                "Train the model first: `python -m app.train`"
-            ),
+            detail="Model is not loaded. Train the model first.",
         )
 
     try:
@@ -149,7 +136,7 @@ def predict(body: PredictRequest):
         )
 
     try:
-        result = predictor.predict(text)
+        result = predictor.predict(text, title=body.title, description=body.description)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -160,6 +147,9 @@ def predict(body: PredictRequest):
         predicted_category=result["predicted_category"],
         class_scores=result["class_scores"],
         model_version=result["model_version"],
+        predicted_priority=result.get("predicted_priority", "Medium"),
+        priority_reason=result.get("priority_reason", ""),
+        model_type=result.get("model_type", "unknown"),
     )
 
 
@@ -169,4 +159,5 @@ def root():
         "service": "DevAssist ML Service",
         "docs": "/docs",
         "health": "/health",
+        "version": "2.0.0",
     }
