@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { getIssueById, deleteIssue } from '../services/api';
 import CategoryBadge from '../components/CategoryBadge';
+import PriorityBadge from '../components/PriorityBadge';
+import FeedbackWidget from '../components/FeedbackWidget';
 import ScoreBar from '../components/ScoreBar';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorAlert from '../components/ErrorAlert';
@@ -60,10 +62,22 @@ export default function IssueDetailPage() {
       </div>
 
       <div className={`card result-hero result-hero--${issue.predictedCategory}`}>
-        <div className="result-hero__label">Classification Result</div>
-        <CategoryBadge category={issue.predictedCategory} size="lg" />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '0.5rem' }}>
+          <div className="result-hero__label">Classification Result</div>
+          <PriorityBadge priority={issue.predictedPriority} size="md" />
+        </div>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+          <CategoryBadge category={issue.predictedCategory} size="lg" />
+        </div>
         <div className="result-hero__title">{issue.title}</div>
       </div>
+
+      {/* User Feedback Widget */}
+      <FeedbackWidget
+        issueId={id}
+        currentFeedback={issue.userFeedback}
+        onFeedbackUpdated={(updated) => setIssue(updated)}
+      />
 
       {scores && (
         <div className="card">
@@ -82,15 +96,41 @@ export default function IssueDetailPage() {
           <dt>Title</dt>
           <dd>{issue.title}</dd>
           {issue.description && <><dt>Description</dt><dd className="detail-description">{issue.description}</dd></>}
+          <dt>Predicted Priority</dt>
+          <dd>
+            <PriorityBadge priority={issue.predictedPriority} size="sm" />
+            {issue.priorityReason && (
+              <span style={{ marginLeft: '0.5rem', fontSize: '0.85rem', color: '#94a3b8' }}>
+                ({issue.priorityReason})
+              </span>
+            )}
+          </dd>
           {issue.repositoryName && <><dt>Repository</dt><dd><code>{issue.repositoryName}</code></dd></>}
           {issue.githubIssueUrl && <><dt>GitHub URL</dt><dd><a href={issue.githubIssueUrl} target="_blank" rel="noopener noreferrer">{issue.githubIssueUrl}</a></dd></>}
-          <dt>Predicted</dt>
-          <dd><CategoryBadge category={issue.predictedCategory} /></dd>
-          {issue.confirmedCategory && <><dt>Confirmed</dt><dd><CategoryBadge category={issue.confirmedCategory} /></dd></>}
+          {issue.githubLabels && issue.githubLabels.length > 0 && (
+            <>
+              <dt>GitHub Labels</dt>
+              <dd>
+                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  {issue.githubLabels.map((lbl, idx) => (
+                    <span key={idx} style={{ padding: '0.15rem 0.5rem', borderRadius: '4px', backgroundColor: 'rgba(255,255,255,0.08)', fontSize: '0.75rem' }}>
+                      {lbl}
+                    </span>
+                  ))}
+                </div>
+              </dd>
+            </>
+          )}
           <dt>Model Version</dt>
           <dd><code>{issue.modelVersion}</code></dd>
           <dt>Classified At</dt>
           <dd>{formatDate(issue.createdAt)}</dd>
+          {issue.confirmedCategory && (
+            <>
+              <dt>Confirmed Category</dt>
+              <dd><CategoryBadge category={issue.confirmedCategory} size="sm" /></dd>
+            </>
+          )}
         </dl>
       </div>
     </div>

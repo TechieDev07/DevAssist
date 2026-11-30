@@ -3,6 +3,7 @@
 const mongoose = require('mongoose');
 
 const SUPPORTED_CATEGORIES = ['bug', 'feature', 'question'];
+const SUPPORTED_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];
 
 const issueSchema = new mongoose.Schema(
   {
@@ -30,6 +31,14 @@ const issueSchema = new mongoose.Schema(
       maxlength: [500, 'URL must be 500 characters or fewer'],
       default: null,
     },
+    githubIssueNumber: {
+      type: Number,
+      default: null,
+    },
+    githubLabels: {
+      type: [String],
+      default: [],
+    },
     predictedCategory: {
       type: String,
       required: true,
@@ -37,6 +46,18 @@ const issueSchema = new mongoose.Schema(
         values: SUPPORTED_CATEGORIES,
         message: 'predictedCategory must be bug, feature, or question',
       },
+    },
+    predictedPriority: {
+      type: String,
+      enum: {
+        values: SUPPORTED_PRIORITIES,
+        message: 'predictedPriority must be Critical, High, Medium, or Low',
+      },
+      default: 'Medium',
+    },
+    priorityReason: {
+      type: String,
+      default: '',
     },
     classScores: {
       type: Map,
@@ -55,6 +76,24 @@ const issueSchema = new mongoose.Schema(
       },
       default: null,
     },
+    userFeedback: {
+      isCorrect: {
+        type: Boolean,
+        default: null,
+      },
+      correctedCategory: {
+        type: String,
+        enum: {
+          values: [...SUPPORTED_CATEGORIES, null],
+          message: 'correctedCategory must be bug, feature, question, or null',
+        },
+        default: null,
+      },
+      feedbackSubmittedAt: {
+        type: Date,
+        default: null,
+      },
+    },
   },
   {
     timestamps: true,
@@ -63,7 +102,6 @@ const issueSchema = new mongoose.Schema(
         ret.id = ret._id.toString();
         delete ret._id;
         delete ret.__v;
-        // Convert Map to plain object for JSON serialisation
         if (ret.classScores instanceof Map) {
           ret.classScores = Object.fromEntries(ret.classScores);
         }
@@ -73,9 +111,10 @@ const issueSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for common query patterns
+// Indexes for common query patterns and filters
 issueSchema.index({ predictedCategory: 1 });
+issueSchema.index({ predictedPriority: 1 });
 issueSchema.index({ createdAt: -1 });
-issueSchema.index({ title: 'text' }); // text search on title
+issueSchema.index({ title: 'text' });
 
 module.exports = mongoose.model('Issue', issueSchema);

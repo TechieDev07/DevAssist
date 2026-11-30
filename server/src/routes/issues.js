@@ -1,19 +1,21 @@
 'use strict';
 
 const { Router } = require('express');
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const {
   classifyIssue,
+  fetchAndClassifyGithubIssues,
   getIssues,
   getIssueById,
   deleteIssue,
   confirmCategory,
+  submitFeedback,
 } = require('../controllers/issueController');
 const validate = require('../middleware/validate');
 
 const router = Router();
 
-// POST /api/issues/classify
+// POST /api/issues/classify (manual issue classification)
 router.post(
   '/classify',
   [
@@ -39,6 +41,21 @@ router.post(
   classifyIssue
 );
 
+// POST /api/issues/github-fetch (fetch and classify open issues from GitHub repo)
+router.post(
+  '/github-fetch',
+  [
+    body('repoUrl')
+      .trim()
+      .notEmpty().withMessage('repoUrl is required'),
+    body('limit')
+      .optional()
+      .isInt({ min: 1, max: 30 }).withMessage('limit must be an integer between 1 and 30'),
+  ],
+  validate,
+  fetchAndClassifyGithubIssues
+);
+
 // GET /api/issues
 router.get('/', getIssues);
 
@@ -56,6 +73,22 @@ router.delete(
   [param('id').isMongoId().withMessage('Invalid issue ID')],
   validate,
   deleteIssue
+);
+
+// PATCH /api/issues/:id/feedback (Submit user feedback: Correct or Wrong)
+router.patch(
+  '/:id/feedback',
+  [
+    param('id').isMongoId().withMessage('Invalid issue ID'),
+    body('isCorrect')
+      .isBoolean().withMessage('isCorrect must be a boolean'),
+    body('correctedCategory')
+      .optional({ nullable: true })
+      .isIn(['bug', 'feature', 'question'])
+      .withMessage('correctedCategory must be bug, feature, or question'),
+  ],
+  validate,
+  submitFeedback
 );
 
 // PATCH /api/issues/:id/confirm

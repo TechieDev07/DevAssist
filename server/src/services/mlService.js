@@ -3,13 +3,13 @@
 const axios = require('axios');
 
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://localhost:8000';
-const TIMEOUT_MS = parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '10000', 10);
+const TIMEOUT_MS = parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '15000', 10);
 
 /**
  * Send a classification request to the Python ML service.
  * @param {string} title
  * @param {string} description
- * @returns {Promise<{predictedCategory: string, classScores: object, modelVersion: string}>}
+ * @returns {Promise<{predictedCategory: string, classScores: object, modelVersion: string, predictedPriority: string, priorityReason: string}>}
  */
 async function classify(title, description = '') {
   let response;
@@ -65,6 +65,8 @@ async function classify(title, description = '') {
     predictedCategory: data.predicted_category,
     classScores: data.class_scores || null,
     modelVersion: data.model_version || 'unknown',
+    predictedPriority: data.predicted_priority || 'Medium',
+    priorityReason: data.priority_reason || '',
   };
 }
 
